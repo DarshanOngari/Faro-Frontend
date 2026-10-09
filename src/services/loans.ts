@@ -10,7 +10,7 @@ export interface FetchLoansParams {
 
 export const loansService = {
   async getSummary(): Promise<DashboardSummary> {
-    return apiClient<DashboardSummary>("/api/dashboard/summary")
+    return apiClient.get<unknown, DashboardSummary>("/api/dashboard/summary")
   },
 
   async getLoans(params: FetchLoansParams = {}): Promise<LoanListResponse> {
@@ -30,10 +30,10 @@ export const loansService = {
 
     const queryString = query.toString()
     const endpoint = queryString ? `/api/loans?${queryString}` : "/api/loans"
-    return apiClient<LoanListResponse>(endpoint)
+    return apiClient.get<unknown, LoanListResponse>(endpoint)
   },
 
   async getLoanById(name: string): Promise<FullLoanDetails> {
-    return apiClient<FullLoanDetails>(`/api/loans/${encodeURIComponent(name)}`)
+    return apiClient.get<unknown, FullLoanDetails>(`/api/loans/${encodeURIComponent(name)}`)
   },
 }

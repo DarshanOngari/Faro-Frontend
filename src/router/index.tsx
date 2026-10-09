@@ -2,7 +2,6 @@ import { Routes, Route, Navigate } from "react-router-dom"
 import { ProtectedRoute } from "./ProtectedRoute"
 import { PublicRoute } from "./PublicRoute"
 import { AppLayout } from "@/layouts/AppLayout"
-import { AuthLayout } from "@/layouts/AuthLayout"
 
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RegisterPage } from "@/pages/auth/RegisterPage"
@@ -22,10 +21,8 @@ export function AppRoutes() {
 
       {/* Public / Auth routes */}
       <Route element={<PublicRoute />}>
-        <Route element={<AuthLayout />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-        </Route>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
       </Route>
 
       {/* Protected Application routes */}

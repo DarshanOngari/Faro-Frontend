@@ -1,3 +1,5 @@
+import axios from "axios"
+
 const RAW_API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000"
 const API_BASE_URL = RAW_API_URL.replace(/\/+$/, "")
 
@@ -13,41 +15,43 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiClient<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+})
+
+apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem("token")
-
-  const headers = new Headers(options.headers || {})
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData || options.body instanceof URLSearchParams)) {
-    headers.set("Content-Type", "application/json")
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`)
-  }
+  return config
+})
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  })
-
-  if (!response.ok) {
+apiClient.interceptors.response.use(
+  (response) => {
+    return response.data
+  },
+  (error) => {
     let errorMessage = "An unexpected error occurred"
-    try {
-      const errorData = await response.json()
-      errorMessage = errorData.detail || errorData.message || errorMessage
-    } catch {
-      errorMessage = response.statusText || errorMessage
-    }
-    throw new ApiError(response.status, errorMessage)
-  }
+    let status = 500
 
-  // Handle empty responses
-  const contentType = response.headers.get("content-type")
-  if (contentType && contentType.includes("application/json")) {
-    return response.json() as Promise<T>
+    if (error.response) {
+      status = error.response.status
+      const errorData = error.response.data
+      errorMessage =
+        errorData?.detail ||
+        errorData?.message ||
+        error.response.statusText ||
+        errorMessage
+    } else if (error.request) {
+      errorMessage = "No response received from the server"
+    } else {
+      errorMessage = error.message
+    }
+
+    return Promise.reject(new ApiError(status, errorMessage))
   }
-  return null as T
-}
+)
