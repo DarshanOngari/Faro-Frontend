@@ -41,6 +41,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [token])
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout()
+    }
+    window.addEventListener("faro:unauthorized", handleUnauthorized)
+    return () => {
+      window.removeEventListener("faro:unauthorized", handleUnauthorized)
+    }
+  }, [])
+
   const login = async (newToken: string) => {
     localStorage.setItem("token", newToken)
     setToken(newToken)

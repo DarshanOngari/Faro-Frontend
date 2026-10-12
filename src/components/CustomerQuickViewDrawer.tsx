@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import type { CustomerQuickViewData } from "@/types/customer"
 import { customersService } from "@/services/customers"
+import { ApiError } from "@/services/api"
 import { formatINR, formatCompactINR, cn } from "@/lib/utils"
 import { LoanDetailsDrawer } from "@/components/LoanDetailsDrawer"
 
@@ -119,7 +120,7 @@ export function CustomerQuickViewDrawer({
       })
       .catch((err) => {
         if (isMounted) {
-          setError(err.message || "Failed to load customer quick view details.")
+          setError(err instanceof ApiError ? err.detail : err.message || "Failed to load customer quick view details.")
         }
       })
       .finally(() => {
