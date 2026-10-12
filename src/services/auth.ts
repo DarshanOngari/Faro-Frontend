@@ -7,23 +7,18 @@ export const authService = {
     formData.append("username", credentials.email)
     formData.append("password", credentials.password)
 
-    return apiClient<TokenResponse>("/api/auth/login", {
-      method: "POST",
+    return apiClient.post<unknown, TokenResponse>("/api/auth/login", formData, {
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: formData,
     })
   },
 
   async register(credentials: RegisterCredentials): Promise<User> {
-    return apiClient<User>("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify(credentials),
-    })
+    return apiClient.post<unknown, User>("/api/auth/register", credentials)
   },
 
   async getMe(): Promise<User> {
-    return apiClient<User>("/api/auth/me")
+    return apiClient.get<unknown, User>("/api/auth/me")
   },
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { customersService } from "@/services/customers"
+import { ApiError } from "@/services/api"
 import type { CustomerFullProfileData } from "@/types/customer"
 import { formatINR, formatCompactINR, cn } from "@/lib/utils"
 import {
@@ -62,7 +63,7 @@ export function CustomerProfilePage() {
         if (isMounted) setData(res)
       })
       .catch((err) => {
-        if (isMounted) setError(err.message || "Failed to load customer profile.")
+        if (isMounted) setError(err instanceof ApiError ? err.detail : err.message || "Failed to load customer profile.")
       })
       .finally(() => {
         if (isMounted) setLoading(false)

@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom"
 import { loansService } from "@/services/loans"
 import type { Loan } from "@/types/loan"
 import { formatINR, cn } from "@/lib/utils"
+import { ApiError } from "@/services/api"
 import {
   Search,
   RefreshCw,
   ExternalLink,
+  AlertCircle,
 } from "lucide-react"
 
 import { LoanDetailsDrawer } from "@/components/LoanDetailsDrawer"
@@ -20,10 +22,12 @@ export function LoansPage() {
   const [statusFilter, setStatusFilter] = useState("All")
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchLoans = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
     else setLoading(true)
+    setError(null)
 
     try {
       const res = await loansService.getLoans({
@@ -35,6 +39,13 @@ export function LoansPage() {
       setTotal(res.total || 0)
     } catch (err) {
       console.error("Failed to load loans from Frappe:", err)
+      const message =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+          ? err.message
+          : "Failed to load loans from Frappe NBFC."
+      setError(message)
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -107,6 +118,17 @@ export function LoansPage() {
             <div className="py-12 text-center text-muted-foreground space-y-2">
               <div className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent mx-auto" />
               <p className="text-xs">Fetching live accounts from Frappe...</p>
+            </div>
+          ) : error ? (
+            <div className="py-10 text-center space-y-3 p-4">
+              <AlertCircle className="size-8 text-danger mx-auto" />
+              <p className="text-xs text-danger font-medium">{error}</p>
+              <button
+                onClick={() => fetchLoans(true)}
+                className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium cursor-pointer"
+              >
+                Retry
+              </button>
             </div>
           ) : loans.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">
@@ -227,6 +249,21 @@ export function LoansPage() {
                     <div className="flex flex-col items-center gap-2">
                       <div className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                       <span>Fetching live accounts from Frappe...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-2 max-w-sm mx-auto">
+                      <AlertCircle className="size-7 text-danger" />
+                      <p className="text-xs text-danger font-medium">{error}</p>
+                      <button
+                        onClick={() => fetchLoans(true)}
+                        className="mt-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium cursor-pointer"
+                      >
+                        Retry
+                      </button>
                     </div>
                   </td>
                 </tr>

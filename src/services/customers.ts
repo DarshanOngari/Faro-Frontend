@@ -28,17 +28,17 @@ export const customersService = {
     const endpoint = queryString
       ? `/api/customers/priority-queue?${queryString}`
       : "/api/customers/priority-queue"
-    return apiClient<PriorityQueueResponse>(endpoint)
+    return apiClient.get<unknown, PriorityQueueResponse>(endpoint)
   },
 
   async getQuickView(customerId: string): Promise<CustomerQuickViewData> {
-    return apiClient<CustomerQuickViewData>(
+    return apiClient.get<unknown, CustomerQuickViewData>(
       `/api/customers/${encodeURIComponent(customerId)}/quick-view`
     )
   },
 
   async getFullProfile(customerId: string): Promise<CustomerFullProfileData> {
-    return apiClient<CustomerFullProfileData>(
+    return apiClient.get<unknown, CustomerFullProfileData>(
       `/api/customers/${encodeURIComponent(customerId)}/profile`
     )
   },

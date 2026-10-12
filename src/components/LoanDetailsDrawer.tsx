@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { loansService } from "@/services/loans"
+import { ApiError } from "@/services/api"
 import type { FullLoanDetails } from "@/types/loan"
 import { formatINR, cn } from "@/lib/utils"
 import {
@@ -162,7 +163,13 @@ export function LoanDetailsDrawer({ loanId, isOpen, onClose }: LoanDetailsDrawer
       .catch((err) => {
         if (isMounted) {
           console.error("Failed to load loan details:", err)
-          setError("Failed to fetch complete loan details from Frappe Core.")
+          const message =
+            err instanceof ApiError
+              ? err.detail
+              : err instanceof Error
+              ? err.message
+              : "Failed to fetch complete loan details from Frappe Core."
+          setError(message)
         }
       })
       .finally(() => {

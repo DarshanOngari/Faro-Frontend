@@ -6,9 +6,11 @@ import type { DashboardSummary } from "@/types/loan"
 import type { PriorityQueueResponse } from "@/types/customer"
 import { CustomerQuickViewDrawer } from "@/components/CustomerQuickViewDrawer"
 import { formatCompactINR, cn } from "@/lib/utils"
+import { ApiError } from "@/services/api"
 import {
   Building2,
   AlertTriangle,
+  AlertCircle,
   Users,
   RefreshCw,
   Search,
@@ -27,6 +29,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   // Filters & View Mode
   const [activeRiskFilter, setActiveRiskFilter] = useState<string>("All")
@@ -36,10 +39,14 @@ export function DashboardPage() {
   const loadData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
     else setLoading(true)
+    setError(null)
 
     try {
       const [sumRes, qRes] = await Promise.all([
-        loansService.getSummary().catch(() => null),
+        loansService.getSummary().catch((err) => {
+          console.warn("Summary fetch failed:", err)
+          return null
+        }),
         customersService.getPriorityQueue({
           risk_level: activeRiskFilter,
           search: searchQuery,
@@ -50,6 +57,13 @@ export function DashboardPage() {
       if (qRes) setQueueData(qRes)
     } catch (err) {
       console.error("Failed to load dashboard priority queue from Frappe:", err)
+      const message =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+          ? err.message
+          : "Failed to load priority queue from Frappe NBFC."
+      setError(message)
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -275,8 +289,24 @@ export function DashboardPage() {
           </div>
         )}
 
+        {/* Error State */}
+        {!loading && error && (
+          <div className="py-12 text-center space-y-3 rounded-2xl border border-danger/20 bg-danger/5 p-6">
+            <AlertCircle className="size-10 text-danger mx-auto" />
+            <h3 className="text-sm font-bold text-foreground">Failed to Load Priority Queue</h3>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">{error}</p>
+            <button
+              onClick={() => loadData(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+            >
+              <RefreshCw className="size-3.5" />
+              Retry Connection
+            </button>
+          </div>
+        )}
+
         {/* Empty State */}
-        {!loading && (!queueData?.items || queueData.items.length === 0) && (
+        {!loading && !error && (!queueData?.items || queueData.items.length === 0) && (
           <div className="py-16 text-center space-y-3 rounded-2xl border border-dashed border-border bg-muted/10">
             <Users className="size-10 text-muted-foreground mx-auto stroke-1" />
             <h3 className="text-sm font-bold text-foreground">No borrowers found</h3>
