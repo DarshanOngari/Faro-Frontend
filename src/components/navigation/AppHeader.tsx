@@ -1,5 +1,5 @@
 import { useAuth } from "@/context/AuthContext"
-import { Search, Bell, LogOut, Menu } from "lucide-react"
+import { Bell, LogOut, Menu, Compass } from "lucide-react"
 
 interface AppHeaderProps {
   onOpenMobileNav: () => void
@@ -10,22 +10,23 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
   const initial = (user?.full_name || user?.email || "RM").charAt(0).toUpperCase()
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-4 sm:px-6 backdrop-blur">
       <div className="flex items-center gap-3">
         <button
           onClick={onOpenMobileNav}
-          className="p-2 rounded-lg text-muted-foreground hover:bg-muted md:hidden cursor-pointer"
+          className="p-2 -ml-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted md:hidden cursor-pointer transition-colors"
           title="Open Menu"
+          aria-label="Open navigation menu"
         >
           <Menu className="size-5" />
         </button>
-        <div className="relative hidden sm:block w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="Search borrower or loan account..."
-            className="w-full rounded-lg border border-border bg-background py-1.5 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
+
+        {/* Compact logo visible on mobile when sidebar is hidden */}
+        <div className="flex items-center gap-2 md:hidden">
+          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
+            <Compass className="size-4.5" />
+          </div>
+          <span className="text-sm font-bold tracking-tight text-foreground">Faro</span>
         </div>
       </div>
 
