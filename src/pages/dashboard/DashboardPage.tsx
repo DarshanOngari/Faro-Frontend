@@ -18,6 +18,7 @@ import {
   List,
   ShieldAlert,
   Clock,
+  ChevronLeft,
   ChevronRight,
   ExternalLink,
 } from "lucide-react"
@@ -31,12 +32,14 @@ export function DashboardPage() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // Filters & View Mode
+  // Filters, Pagination & View Mode
   const [activeRiskFilter, setActiveRiskFilter] = useState<string>("All")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [viewMode, setViewMode] = useState<"grid" | "table">("table")
+  const [currentPage, setCurrentPage] = useState<number>(1)
+  const [pageSize, setPageSize] = useState<number>(25)
 
-  const loadData = async (isRefresh = false) => {
+  const loadData = async (isRefresh = false, page = currentPage, size = pageSize) => {
     if (isRefresh) setRefreshing(true)
     else setLoading(true)
     setError(null)
@@ -49,8 +52,9 @@ export function DashboardPage() {
         }),
         customersService.getPriorityQueue({
           risk_level: activeRiskFilter,
-          search: searchQuery,
-          limit: 50,
+          search: searchQuery.trim() || undefined,
+          limit: size,
+          offset: (page - 1) * size,
         }),
       ])
       if (sumRes) setSummary(sumRes)
@@ -70,20 +74,39 @@ export function DashboardPage() {
     }
   }
 
-  // Refetch when filter or search changes
+  // Refetch when filter, search, page, or page size changes
   useEffect(() => {
     const handler = setTimeout(() => {
-      loadData()
+      loadData(false, currentPage, pageSize)
     }, 250)
     return () => clearTimeout(handler)
-  }, [activeRiskFilter, searchQuery])
+  }, [activeRiskFilter, searchQuery, currentPage, pageSize])
+
+  const handleRiskFilterChange = (filter: string) => {
+    setActiveRiskFilter(filter)
+    setCurrentPage(1)
+  }
+
+  const handleSearchChange = (query: string) => {
+    setSearchQuery(query)
+    setCurrentPage(1)
+  }
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize)
+    setCurrentPage(1)
+  }
 
   const handleActionComplete = (_custName: string) => {
     // Optionally trigger a refresh
-    loadData(true)
+    loadData(true, currentPage, pageSize)
   }
 
   const kpis = queueData?.summary_kpis
+  const totalItems = queueData?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * pageSize + 1
+  const endItem = Math.min((currentPage - 1) * pageSize + (queueData?.items?.length || 0), totalItems)
 
   return (
     <div className="space-y-6">
@@ -183,10 +206,6 @@ export function DashboardPage() {
             <h2 className="text-lg font-bold text-foreground tracking-tight">
               Today's Priority Queue
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Ranked by Priority Score (Signal 40% • Value 35% • Urgency 25%) • Showing{" "}
-              {queueData?.items?.length || 0} of {queueData?.total || 0} borrowers
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -196,7 +215,7 @@ export function DashboardPage() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Search customers or accounts..."
                 className="pl-9 pr-4 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-48 sm:w-60"
               />
@@ -255,7 +274,7 @@ export function DashboardPage() {
             return (
               <button
                 key={pill.value}
-                onClick={() => setActiveRiskFilter(pill.value)}
+                onClick={() => handleRiskFilterChange(pill.value)}
                 className={cn(
                   "px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 border",
                   isSelected
@@ -572,6 +591,113 @@ export function DashboardPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* ── PAGINATION CONTROLS ── */}
+        {!loading && !error && totalItems > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border text-xs text-muted-foreground">
+            {/* Left: Range and Page Size Selector */}
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                Showing{" "}
+                <strong className="text-foreground font-semibold">#{startItem}</strong> to{" "}
+                <strong className="text-foreground font-semibold">#{endItem}</strong> of{" "}
+                <strong className="text-foreground font-semibold">{totalItems}</strong> borrowers
+              </span>
+
+              <div className="flex items-center gap-1.5 pl-3 border-l border-border">
+                <span className="text-[11px]">Per page:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                  className="px-2 py-1 rounded-md border border-border bg-background text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-2xs"
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Right: Page Navigation Buttons */}
+            <div className="flex items-center gap-1">
+              {/* Prev Button */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1 || loading}
+                className={cn(
+                  "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium transition cursor-pointer",
+                  currentPage <= 1 || loading
+                    ? "opacity-40 cursor-not-allowed text-muted-foreground bg-muted/20"
+                    : "hover:bg-muted/60 text-foreground hover:border-primary/40 bg-card shadow-2xs"
+                )}
+                title="Previous Page"
+              >
+                <ChevronLeft className="size-3.5" />
+                <span>Previous</span>
+              </button>
+
+              {/* Page Number Buttons */}
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter((page) => {
+                    if (totalPages <= 7) return true
+                    if (page === 1 || page === totalPages) return true
+                    return Math.abs(page - currentPage) <= 1
+                  })
+                  .reduce<(number | string)[]>((acc, page, idx, arr) => {
+                    if (idx > 0 && page - (arr[idx - 1] as number) > 1) {
+                      acc.push(`ellipsis-${page}`)
+                    }
+                    acc.push(page)
+                    return acc
+                  }, [])
+                  .map((item) => {
+                    if (typeof item === "string") {
+                      return (
+                        <span key={item} className="px-1.5 text-muted-foreground select-none">
+                          •••
+                        </span>
+                      )
+                    }
+
+                    const isCurrent = item === currentPage
+                    return (
+                      <button
+                        key={item}
+                        onClick={() => setCurrentPage(item)}
+                        disabled={loading}
+                        className={cn(
+                          "min-w-8 h-8 px-2 rounded-lg text-xs font-semibold transition cursor-pointer border",
+                          isCurrent
+                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 bg-card shadow-2xs"
+                        )}
+                      >
+                        {item}
+                      </button>
+                    )
+                  })}
+              </div>
+
+              {/* Next Button */}
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages || loading}
+                className={cn(
+                  "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium transition cursor-pointer",
+                  currentPage >= totalPages || loading
+                    ? "opacity-40 cursor-not-allowed text-muted-foreground bg-muted/20"
+                    : "hover:bg-muted/60 text-foreground hover:border-primary/40 bg-card shadow-2xs"
+                )}
+                title="Next Page"
+              >
+                <span>Next</span>
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </div>
