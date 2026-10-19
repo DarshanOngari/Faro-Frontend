@@ -9,10 +9,12 @@ import {
   Settings,
   LifeBuoy,
   LogOut,
+  X,
 } from "lucide-react"
 
 interface AppSidebarProps {
   onItemClick?: () => void
+  onClose?: () => void
   className?: string
 }
 
@@ -27,7 +29,7 @@ const generalLinks = [
   { to: "/support", label: "Help & Support", icon: LifeBuoy },
 ]
 
-export function AppSidebar({ onItemClick, className }: AppSidebarProps) {
+export function AppSidebar({ onItemClick, onClose, className }: AppSidebarProps) {
   const { user, logout } = useAuth()
   const initial = (user?.full_name || user?.email || "RM").charAt(0).toUpperCase()
 
@@ -39,14 +41,27 @@ export function AppSidebar({ onItemClick, className }: AppSidebarProps) {
       )}
     >
       {/* Brand Header */}
-      <div className="flex shrink-0 items-center gap-2.5 px-5 py-5 border-b border-sidebar-border/40">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground font-bold shadow-xs">
-          <Compass className="size-5" />
+      <div className="flex shrink-0 items-center justify-between px-5 py-5 border-b border-sidebar-border/40">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground font-bold shadow-xs">
+            <Compass className="size-5" />
+          </div>
+          <div className="leading-tight">
+            <p className="text-sm font-semibold tracking-tight text-sidebar-foreground">Faro</p>
+            <p className="text-[11px] text-sidebar-foreground/60 font-medium">RM Copilot</p>
+          </div>
         </div>
-        <div className="leading-tight">
-          <p className="text-sm font-semibold tracking-tight text-sidebar-foreground">Faro</p>
-          <p className="text-[11px] text-sidebar-foreground/60 font-medium">RM Copilot</p>
-        </div>
+
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/60 transition md:hidden cursor-pointer"
+            title="Close navigation menu"
+            aria-label="Close navigation menu"
+          >
+            <X className="size-5" />
+          </button>
+        )}
       </div>
 
       {/* Nav List */}
