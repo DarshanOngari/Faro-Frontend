@@ -13,7 +13,7 @@ import {
 import type { CustomerQuickViewData, LLMInsight } from "@/types/customer"
 import { customersService } from "@/services/customers"
 import { ApiError } from "@/services/api"
-import { formatINR, formatCompactINR, cn } from "@/lib/utils"
+import { formatINR, formatCompactINR, formatLoanProduct, cn } from "@/lib/utils"
 import { LoanDetailsDrawer } from "@/components/LoanDetailsDrawer"
 
 interface CustomerQuickViewDrawerProps {
@@ -338,7 +338,7 @@ export function CustomerQuickViewDrawer({
                                 <ExternalLink className="size-3 opacity-40 group-hover:opacity-100 transition" />
                               </span>
                               <span className="px-2 py-0.5 rounded-md bg-card border border-border/80 text-[10px] font-medium text-foreground">
-                                {loan.loan_product}
+                                {formatLoanProduct(loan.loan_product)}
                               </span>
                               {isNpa && (
                                 <span className="px-1.5 py-0.5 rounded-md bg-danger/15 text-danger border border-danger/30 text-[10px] font-bold">

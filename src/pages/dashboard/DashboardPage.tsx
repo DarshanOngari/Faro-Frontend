@@ -5,7 +5,7 @@ import { customersService } from "@/services/customers"
 import type { DashboardSummary } from "@/types/loan"
 import type { PriorityQueueResponse } from "@/types/customer"
 import { CustomerQuickViewDrawer } from "@/components/CustomerQuickViewDrawer"
-import { formatCompactINR, cn } from "@/lib/utils"
+import { formatCompactINR, formatLoanProduct, cn } from "@/lib/utils"
 import { ApiError } from "@/services/api"
 import {
   Building2,
@@ -408,7 +408,7 @@ export function DashboardPage() {
                     {/* Facility Pill */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-2 py-0.5 rounded-md bg-muted text-[11px] font-medium text-muted-foreground">
-                        {cust.primary_loan?.loan_product || "General Facility"}
+                        {formatLoanProduct(cust.primary_loan?.loan_product)}
                       </span>
                       {cust.primary_loan?.name && (
                         <span className="px-2 py-0.5 rounded-md bg-muted/60 text-[11px] font-mono text-muted-foreground">

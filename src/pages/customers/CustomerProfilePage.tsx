@@ -3,14 +3,13 @@ import { useParams, useNavigate } from "react-router-dom"
 import { customersService } from "@/services/customers"
 import { ApiError } from "@/services/api"
 import type { CustomerFullProfileData, LLMInsight } from "@/types/customer"
-import { formatINR, formatCompactINR, cn } from "@/lib/utils"
+import { formatINR, formatCompactINR, formatLoanProduct, cn } from "@/lib/utils"
 import {
   ArrowLeft,
   Building2,
   AlertTriangle,
   CheckCircle2,
   Sparkles,
-  MessageSquare,
   MapPin,
   Mail,
   Phone,
@@ -317,13 +316,6 @@ export function CustomerProfilePage() {
           <ArrowLeft className="size-4" />
           <span>Back to Priority Queue</span>
         </button>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-success/10 text-success border border-success/20">
-            <span className="size-2 rounded-full bg-success animate-pulse" />
-            Frappe Core Synced
-          </span>
-        </div>
       </div>
 
       {/* Main Identity Banner */}
@@ -350,7 +342,7 @@ export function CustomerProfilePage() {
                 </h1>
                 <span
                   className={cn(
-                    "px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase border",
+                    "px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase border whitespace-nowrap inline-flex items-center",
                     isCrit
                       ? "bg-danger/10 text-danger border-danger/30"
                       : isHi
@@ -362,13 +354,15 @@ export function CustomerProfilePage() {
                 </span>
                 <span
                   className={cn(
-                    "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider",
+                    "px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase border whitespace-nowrap inline-flex items-center",
                     evaluation.urgency_level === "IMMEDIATE"
-                      ? "bg-danger/10 text-danger border border-danger/20"
-                      : "bg-warning/10 text-warning-foreground border border-warning/20"
+                      ? "bg-danger/10 text-danger border-danger/30"
+                      : evaluation.urgency_level === "HIGH"
+                      ? "bg-warning/10 text-warning-foreground border-warning/30"
+                      : "bg-primary/10 text-primary border-primary/30"
                   )}
                 >
-                  {evaluation.urgency_level}
+                  Urgency: {evaluation.urgency_level}
                 </span>
               </div>
 
@@ -389,42 +383,12 @@ export function CustomerProfilePage() {
               </p>
             </div>
           </div>
-
-          {/* Quick Action CTAs */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setActiveTab("NOTES")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted/60 transition cursor-pointer"
-            >
-              <MessageSquare className="size-3.5" />
-              <span>Log Note</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("AI_PLAYBOOK")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-            >
-              <Sparkles className="size-3.5" />
-              <span>View Risk Signals</span>
-            </button>
-          </div>
         </div>
 
         {/* ─────────────────────────────────────────────────────────────
             2. Executive Financial Metric Cards
            ───────────────────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-border">
-          <div className="rounded-xl border border-border p-3.5 bg-muted/20">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
-              Active Disbursed
-            </span>
-            <p className="text-xl font-bold text-foreground mt-1">
-              {formatCompactINR(financial_summary.total_disbursed)}
-            </p>
-            <span className="text-[10px] text-muted-foreground mt-0.5 block">
-              {financial_summary.active_loans_count} active contract(s)
-            </span>
-          </div>
-
           <div className="rounded-xl border border-border p-3.5 bg-muted/20">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Sanctioned Book
@@ -434,6 +398,18 @@ export function CustomerProfilePage() {
             </p>
             <span className="text-[10px] text-muted-foreground mt-0.5 block">
               {financial_summary.total_loans_count} total facility(s)
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border p-3.5 bg-muted/20">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
+              Active Disbursed
+            </span>
+            <p className="text-xl font-bold text-foreground mt-1">
+              {formatCompactINR(financial_summary.total_disbursed)}
+            </p>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">
+              {financial_summary.active_loans_count} active contract(s)
             </span>
           </div>
 
@@ -730,7 +706,7 @@ export function CustomerProfilePage() {
                       </span>
                       <ExternalLink className="size-3 text-muted-foreground opacity-40 group-hover:opacity-100 group-hover:text-primary transition" />
                     </div>
-                    <h4 className="text-base font-bold text-foreground mt-0.5">{loan.loan_product || "General Loan"}</h4>
+                    <h4 className="text-base font-bold text-foreground mt-0.5">{formatLoanProduct(loan.loan_product)}</h4>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span
@@ -753,12 +729,12 @@ export function CustomerProfilePage() {
 
                 <div className="grid grid-cols-3 gap-2 py-2 border-y border-border/60 text-xs">
                   <div>
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Disbursed</span>
-                    <p className="font-bold text-foreground mt-0.5">{formatINR(loan.disbursed_amount)}</p>
-                  </div>
-                  <div>
                     <span className="text-muted-foreground text-[10px] uppercase font-semibold">Sanctioned</span>
                     <p className="font-bold text-foreground mt-0.5">{formatINR(loan.loan_amount)}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Disbursed</span>
+                    <p className="font-bold text-foreground mt-0.5">{formatINR(loan.disbursed_amount)}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase font-semibold">Interest Rate</span>
