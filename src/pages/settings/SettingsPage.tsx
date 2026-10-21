@@ -10,11 +10,8 @@ export function SettingsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              RM Profile & Settings
+              Profile & Settings
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Manage your credentials, notification preferences, and Frappe synchronization.
-            </p>
           </div>
           <div className="p-3 rounded-xl bg-primary/10 text-primary">
             <Settings className="size-6" />

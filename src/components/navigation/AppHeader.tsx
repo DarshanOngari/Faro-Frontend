@@ -1,28 +1,45 @@
 import { useAuth } from "@/context/AuthContext"
-import { Bell, LogOut, Menu, Compass } from "lucide-react"
+import { Bell, LogOut, Compass, PanelLeftOpen } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 interface AppHeaderProps {
   onOpenMobileNav: () => void
+  onToggleDesktopSidebar?: () => void
+  isDesktopSidebarCollapsed?: boolean
 }
 
-export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
+export function AppHeader({
+  onOpenMobileNav,
+  onToggleDesktopSidebar,
+  isDesktopSidebarCollapsed = false,
+}: AppHeaderProps) {
   const { user, logout } = useAuth()
   const initial = (user?.full_name || user?.email || "RM").charAt(0).toUpperCase()
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-4 sm:px-6 backdrop-blur">
       <div className="flex items-center gap-3">
+        {/* Open button on header: present only when sidebar is closed, on both mobile & desktop */}
         <button
-          onClick={onOpenMobileNav}
-          className="p-2 -ml-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted md:hidden cursor-pointer transition-colors"
-          title="Open Menu"
-          aria-label="Open navigation menu"
+          onClick={() => {
+            if (window.innerWidth < 768) {
+              onOpenMobileNav()
+            } else if (onToggleDesktopSidebar) {
+              onToggleDesktopSidebar()
+            }
+          }}
+          className={cn(
+            "p-2 -ml-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors",
+            !isDesktopSidebarCollapsed && "md:hidden"
+          )}
+          title="Open sidebar"
+          aria-label="Open sidebar"
         >
-          <Menu className="size-5" />
+          <PanelLeftOpen className="size-5" />
         </button>
 
-        {/* Compact logo visible on mobile when sidebar is hidden */}
-        <div className="flex items-center gap-2 md:hidden">
+        {/* Brand logo in header (visible on mobile, and on desktop ONLY when sidebar is closed) */}
+        <div className={cn("flex items-center gap-2", !isDesktopSidebarCollapsed && "md:hidden")}>
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
             <Compass className="size-4.5" />
           </div>

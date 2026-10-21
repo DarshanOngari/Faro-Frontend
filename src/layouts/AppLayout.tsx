@@ -6,7 +6,24 @@ import { cn } from "@/lib/utils"
 
 export function AppLayout() {
   const [mobileNav, setMobileNav] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("faro_sidebar_collapsed") === "true"
+    } catch {
+      return false
+    }
+  })
   const location = useLocation()
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem("faro_sidebar_collapsed", String(next))
+      } catch {}
+      return next
+    })
+  }
 
   // Close mobile drawer when route changes
   useEffect(() => {
@@ -40,9 +57,14 @@ export function AppLayout() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
-      {/* Desktop Sidebar (Fixed and persistent on md+ screens) */}
-      <div className="hidden md:flex shrink-0 h-full">
-        <AppSidebar />
+      {/* Desktop Sidebar (Fixed and persistent on md+ screens, smoothly collapsible) */}
+      <div
+        className={cn(
+          "hidden md:flex shrink-0 h-full transition-[width] duration-300 ease-in-out overflow-hidden",
+          sidebarCollapsed ? "w-0 border-none" : "w-64"
+        )}
+      >
+        <AppSidebar onToggleCollapse={toggleSidebar} />
       </div>
 
       {/* Mobile Drawer (Smooth slide-in/out transition overlay) */}
@@ -81,11 +103,20 @@ export function AppLayout() {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Fixed Header */}
-        <AppHeader onOpenMobileNav={() => setMobileNav(true)} />
+        <AppHeader
+          onOpenMobileNav={() => setMobileNav(true)}
+          onToggleDesktopSidebar={toggleSidebar}
+          isDesktopSidebarCollapsed={sidebarCollapsed}
+        />
 
         {/* Scrollable Page Body */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-7xl w-full mx-auto">
+          <div
+            className={cn(
+              "w-full mx-auto transition-all duration-300",
+              sidebarCollapsed ? "max-w-none" : "max-w-7xl"
+            )}
+          >
             <Outlet />
           </div>
         </main>
