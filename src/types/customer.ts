@@ -97,6 +97,13 @@ export interface PriorityQueueResponse {
   items: PriorityCustomer[]
 }
 
+export interface LLMInsight {
+  risk_reasons: string[]
+  recommended_actions: string[]
+  signals_addressed?: number
+  fallback_used?: boolean
+}
+
 export interface CustomerQuickViewData {
   customer_id: string
   who: {
@@ -125,8 +132,9 @@ export interface CustomerQuickViewData {
       caps: Record<string, number>
     }
     issues: any[]
+    risk_reasons?: string[]
   }
-  what: {
+  what?: {
     recommended_action: RecommendedAction
     conversation_guidance: ConversationGuidance
   }
@@ -139,6 +147,7 @@ export interface CustomerQuickViewData {
     risk_level: string
     urgency_level: string
   }
+  llm?: LLMInsight
 }
 
 export interface CustomerFullProfileData {
@@ -254,5 +263,6 @@ export interface CustomerFullProfileData {
     recommended_action: RecommendedAction
     conversation_guidance: ConversationGuidance
   }
+  llm?: LLMInsight
 }
 
