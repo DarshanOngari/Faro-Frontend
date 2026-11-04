@@ -6,11 +6,9 @@ import { AppLayout } from "@/layouts/AppLayout"
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RegisterPage } from "@/pages/auth/RegisterPage"
 import { DashboardPage } from "@/pages/dashboard/DashboardPage"
-import { PortfolioPage } from "@/pages/portfolio/PortfolioPage"
 import { LoansPage } from "@/pages/loans/LoansPage"
 import { CustomerProfilePage } from "@/pages/customers/CustomerProfilePage"
 import { SettingsPage } from "@/pages/settings/SettingsPage"
-import { SupportPage } from "@/pages/support/SupportPage"
 import { NotFoundPage } from "@/pages/NotFoundPage"
 
 export function AppRoutes() {
@@ -29,12 +27,10 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/portfolio" element={<PortfolioPage />} />
           <Route path="/loans" element={<LoansPage />} />
           <Route path="/customers/:customerId" element={<CustomerProfilePage />} />
           <Route path="/pipeline" element={<Navigate to="/loans" replace />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/support" element={<SupportPage />} />
         </Route>
       </Route>
 

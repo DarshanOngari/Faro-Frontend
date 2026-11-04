@@ -24,3 +24,20 @@ export function formatCompactINR(amount: number | undefined | null): string {
   }
   return formatINR(amount)
 }
+
+export const LOAN_PRODUCT_NAME_MAP: Record<string, string> = {
+  "BL-GROW-01": "SME Growth Business Loan",
+  "CV-FLEET-01": "Commercial Vehicle & Fleet Loan",
+  "IPL-DIGI-01": "Instant Digital Personal Loan",
+  "MBL-RETAIL-01": "Micro Business Retail Loan",
+  "MED-EQUIP-01": "Medical Equipment Finance",
+  "PL-EXP-01": "Express Personal Loan",
+  "PROF-PRAC-01": "Professional Practice Loan",
+}
+
+export function formatLoanProduct(codeOrName?: string | null): string {
+  if (!codeOrName || !codeOrName.trim()) return "General Loan"
+  const trimmed = codeOrName.trim()
+  return LOAN_PRODUCT_NAME_MAP[trimmed] || trimmed
+}
+

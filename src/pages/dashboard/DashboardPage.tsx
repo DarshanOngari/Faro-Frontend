@@ -5,7 +5,7 @@ import { customersService } from "@/services/customers"
 import type { DashboardSummary } from "@/types/loan"
 import type { PriorityQueueResponse } from "@/types/customer"
 import { CustomerQuickViewDrawer } from "@/components/CustomerQuickViewDrawer"
-import { formatCompactINR, cn } from "@/lib/utils"
+import { formatCompactINR, formatLoanProduct, cn } from "@/lib/utils"
 import { ApiError } from "@/services/api"
 import {
   Building2,
@@ -20,6 +20,7 @@ import {
   Clock,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ExternalLink,
 } from "lucide-react"
 
@@ -392,7 +393,7 @@ export function DashboardPage() {
 
                       <span
                         className={cn(
-                          "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 border",
+                          "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 border whitespace-nowrap inline-flex items-center justify-center",
                           isCrit
                             ? "bg-danger/10 text-danger border-danger/30"
                             : isHi
@@ -407,7 +408,7 @@ export function DashboardPage() {
                     {/* Facility Pill */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-2 py-0.5 rounded-md bg-muted text-[11px] font-medium text-muted-foreground">
-                        {cust.primary_loan?.loan_product || "General Facility"}
+                        {formatLoanProduct(cust.primary_loan?.loan_product)}
                       </span>
                       {cust.primary_loan?.name && (
                         <span className="px-2 py-0.5 rounded-md bg-muted/60 text-[11px] font-mono text-muted-foreground">
@@ -544,7 +545,7 @@ export function DashboardPage() {
                       <td className="py-3 px-3">
                         <span
                           className={cn(
-                            "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase",
+                            "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap inline-flex items-center justify-center",
                             isCrit
                               ? "bg-danger/10 text-danger border border-danger/20"
                               : isHi
@@ -596,47 +597,62 @@ export function DashboardPage() {
 
         {/* ── PAGINATION CONTROLS ── */}
         {!loading && !error && totalItems > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border text-xs text-muted-foreground">
+          <div className="rounded-2xl border border-border bg-card p-4 sm:px-6 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
             {/* Left: Range and Page Size Selector */}
-            <div className="flex flex-wrap items-center gap-3">
-              <span>
-                Showing{" "}
-                <strong className="text-foreground font-semibold">#{startItem}</strong> to{" "}
-                <strong className="text-foreground font-semibold">#{endItem}</strong> of{" "}
-                <strong className="text-foreground font-semibold">{totalItems}</strong> borrowers
-              </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <div className="flex items-center gap-1.5">
+                <span>Showing</span>
+                <span className="font-semibold text-foreground px-2 py-0.5 rounded-md bg-muted font-mono text-xs">
+                  {startItem} – {endItem}
+                </span>
+                <span>of</span>
+                <span className="font-semibold text-primary px-2 py-0.5 rounded-md bg-primary/10 font-mono text-xs">
+                  {totalItems}
+                </span>
+                <span>customers</span>
+              </div>
 
-              <div className="flex items-center gap-1.5 pl-3 border-l border-border">
-                <span className="text-[11px]">Per page:</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-                  className="px-2 py-1 rounded-md border border-border bg-background text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-2xs"
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                </select>
+              <div className="hidden sm:block h-4 w-px bg-border" />
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Rows per page:</span>
+                <div className="relative">
+                  <select
+                    value={pageSize}
+                    onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                    className="h-8 pl-2.5 pr-7 rounded-lg border border-border bg-background text-foreground text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 hover:border-primary/40 transition-colors cursor-pointer appearance-none shadow-2xs"
+                  >
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                  <ChevronDown className="size-3.5 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
             </div>
 
             {/* Right: Page Navigation Buttons */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5 flex-wrap justify-center">
+              <span className="text-xs text-muted-foreground mr-1 hidden lg:inline">
+                Page <strong className="text-foreground">{currentPage}</strong> of{" "}
+                <strong className="text-foreground">{totalPages}</strong>
+              </span>
+
               {/* Prev Button */}
               <button
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage <= 1 || loading}
                 className={cn(
-                  "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium transition cursor-pointer",
+                  "h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border text-xs font-medium transition-all cursor-pointer shadow-2xs",
                   currentPage <= 1 || loading
-                    ? "opacity-40 cursor-not-allowed text-muted-foreground bg-muted/20"
-                    : "hover:bg-muted/60 text-foreground hover:border-primary/40 bg-card shadow-2xs"
+                    ? "opacity-35 cursor-not-allowed border-border text-muted-foreground bg-muted/20"
+                    : "border-border bg-background hover:bg-muted/70 text-foreground hover:border-primary/40"
                 )}
                 title="Previous Page"
               >
-                <ChevronLeft className="size-3.5" />
-                <span>Previous</span>
+                <ChevronLeft className="size-4" />
+                <span className="hidden sm:inline">Previous</span>
               </button>
 
               {/* Page Number Buttons */}
@@ -657,7 +673,7 @@ export function DashboardPage() {
                   .map((item) => {
                     if (typeof item === "string") {
                       return (
-                        <span key={item} className="px-1.5 text-muted-foreground select-none">
+                        <span key={item} className="px-1 text-muted-foreground/60 select-none text-xs font-medium">
                           •••
                         </span>
                       )
@@ -670,10 +686,10 @@ export function DashboardPage() {
                         onClick={() => setCurrentPage(item)}
                         disabled={loading}
                         className={cn(
-                          "min-w-8 h-8 px-2 rounded-lg text-xs font-semibold transition cursor-pointer border",
+                          "min-w-8 h-8 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer border",
                           isCurrent
                             ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 bg-card shadow-2xs"
+                            : "border-border bg-background text-foreground hover:bg-muted/70 hover:border-primary/40 shadow-2xs"
                         )}
                       >
                         {item}
@@ -687,15 +703,15 @@ export function DashboardPage() {
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage >= totalPages || loading}
                 className={cn(
-                  "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium transition cursor-pointer",
+                  "h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border text-xs font-medium transition-all cursor-pointer shadow-2xs",
                   currentPage >= totalPages || loading
-                    ? "opacity-40 cursor-not-allowed text-muted-foreground bg-muted/20"
-                    : "hover:bg-muted/60 text-foreground hover:border-primary/40 bg-card shadow-2xs"
+                    ? "opacity-35 cursor-not-allowed border-border text-muted-foreground bg-muted/20"
+                    : "border-border bg-background hover:bg-muted/70 text-foreground hover:border-primary/40"
                 )}
                 title="Next Page"
               >
-                <span>Next</span>
-                <ChevronRight className="size-3.5" />
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRight className="size-4" />
               </button>
             </div>
           </div>

@@ -2,25 +2,20 @@ import { useState, useEffect, useMemo } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { customersService } from "@/services/customers"
 import { ApiError } from "@/services/api"
-import type { CustomerFullProfileData } from "@/types/customer"
-import { formatINR, formatCompactINR, cn } from "@/lib/utils"
+import type { CustomerFullProfileData, LLMInsight } from "@/types/customer"
+import { formatINR, formatCompactINR, formatLoanProduct, cn } from "@/lib/utils"
 import {
   ArrowLeft,
   Building2,
   AlertTriangle,
-  Clock,
   CheckCircle2,
-  Copy,
-  Check,
-  Gift,
-  Ban,
   Sparkles,
-  MessageSquare,
   MapPin,
   Mail,
   Phone,
   ChevronRight,
   ExternalLink,
+  RefreshCw,
 } from "lucide-react"
 
 import { LoanDetailsDrawer } from "@/components/LoanDetailsDrawer"
@@ -32,12 +27,17 @@ export function CustomerProfilePage() {
   const [data, setData] = useState<CustomerFullProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // AI Insights decoupled loading state
+  const [aiInsights, setAiInsights] = useState<LLMInsight | null>(null)
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiError, setAiError] = useState<string | null>(null)
+
   const [activeTab, setActiveTab] = useState<
     "AI_PLAYBOOK" | "LOANS" | "REPAYMENTS" | "DEMANDS" | "ISSUES" | "NOTES"
   >("AI_PLAYBOOK")
   const [demandViewMode, setDemandViewMode] = useState<"COMBINED" | "DETAILED">("COMBINED")
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null)
-  const [copiedOpener, setCopiedOpener] = useState(false)
   const [newNote, setNewNote] = useState("")
   const [notesList, setNotesList] = useState<
     Array<{ id: string; timestamp: string; author: string; text: string }>
@@ -50,15 +50,34 @@ export function CustomerProfilePage() {
     },
   ])
 
+  const fetchProfileAIInsights = (cid: string) => {
+    setAiLoading(true)
+    setAiError(null)
+    customersService
+      .getProfileAIInsights(cid)
+      .then((res) => {
+        setAiInsights(res)
+      })
+      .catch((err) => {
+        setAiError(err instanceof ApiError ? err.detail : err.message || "Failed to generate AI insights.")
+      })
+      .finally(() => {
+        setAiLoading(false)
+      })
+  }
+
   useEffect(() => {
     if (!customerId) return
 
     let isMounted = true
     setLoading(true)
     setError(null)
+    setAiInsights(null)
+    setAiError(null)
 
+    // 1. Fetch core customer profile immediately without waiting for AI
     customersService
-      .getFullProfile(customerId)
+      .getFullProfile(customerId, false)
       .then((res) => {
         if (isMounted) setData(res)
       })
@@ -69,18 +88,13 @@ export function CustomerProfilePage() {
         if (isMounted) setLoading(false)
       })
 
+    // 2. Concurrently fetch AI risk reasons and recommendations in the background
+    fetchProfileAIInsights(customerId)
+
     return () => {
       isMounted = false
     }
   }, [customerId])
-
-  const copyOpener = () => {
-    if (data?.evaluation.conversation_guidance?.suggested_opener) {
-      navigator.clipboard.writeText(data.evaluation.conversation_guidance.suggested_opener)
-      setCopiedOpener(true)
-      setTimeout(() => setCopiedOpener(false), 2000)
-    }
-  }
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault()
@@ -258,7 +272,7 @@ export function CustomerProfilePage() {
     )
   }
 
-  const { customer, financial_summary, loans, issues, evaluation } = data
+  const { customer, financial_summary, loans, issues, evaluation, llm } = data
   const initials = customer.customer_name
     .split(" ")
     .slice(0, 2)
@@ -268,6 +282,26 @@ export function CustomerProfilePage() {
 
   const isCrit = evaluation.risk_level.toLowerCase().includes("critical")
   const isHi = evaluation.risk_level.toLowerCase().includes("high")
+
+  const riskReasons =
+    aiInsights?.risk_reasons && aiInsights.risk_reasons.length > 0
+      ? aiInsights.risk_reasons
+      : llm?.risk_reasons && llm.risk_reasons.length > 0
+      ? llm.risk_reasons
+      : evaluation.signals.length === 0
+      ? ["No active risk signals detected. All facilities are performing normally in good standing."]
+      : evaluation.signals.map((s) => s.summary)
+
+  const recommendedActions =
+    aiInsights?.recommended_actions && aiInsights.recommended_actions.length > 0
+      ? aiInsights.recommended_actions
+      : llm?.recommended_actions && llm.recommended_actions.length > 0
+      ? llm.recommended_actions
+      : evaluation.signals.length === 0
+      ? ["Schedule routine periodic relationship check-in and explore facility renewal or enhancement opportunities."]
+      : evaluation.conversation_guidance?.talking_points && evaluation.conversation_guidance.talking_points.length > 0
+      ? evaluation.conversation_guidance.talking_points
+      : [evaluation.recommended_action?.label || "Execute strategic account review with credit committee."]
 
   return (
     <div className="space-y-6 pb-12">
@@ -282,13 +316,6 @@ export function CustomerProfilePage() {
           <ArrowLeft className="size-4" />
           <span>Back to Priority Queue</span>
         </button>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-success/10 text-success border border-success/20">
-            <span className="size-2 rounded-full bg-success animate-pulse" />
-            Frappe Core Synced
-          </span>
-        </div>
       </div>
 
       {/* Main Identity Banner */}
@@ -315,7 +342,7 @@ export function CustomerProfilePage() {
                 </h1>
                 <span
                   className={cn(
-                    "px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase border",
+                    "px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase border whitespace-nowrap inline-flex items-center",
                     isCrit
                       ? "bg-danger/10 text-danger border-danger/30"
                       : isHi
@@ -327,13 +354,15 @@ export function CustomerProfilePage() {
                 </span>
                 <span
                   className={cn(
-                    "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider",
+                    "px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide uppercase border whitespace-nowrap inline-flex items-center",
                     evaluation.urgency_level === "IMMEDIATE"
-                      ? "bg-danger/10 text-danger border border-danger/20"
-                      : "bg-warning/10 text-warning-foreground border border-warning/20"
+                      ? "bg-danger/10 text-danger border-danger/30"
+                      : evaluation.urgency_level === "HIGH"
+                      ? "bg-warning/10 text-warning-foreground border-warning/30"
+                      : "bg-primary/10 text-primary border-primary/30"
                   )}
                 >
-                  {evaluation.urgency_level}
+                  Urgency: {evaluation.urgency_level}
                 </span>
               </div>
 
@@ -354,42 +383,12 @@ export function CustomerProfilePage() {
               </p>
             </div>
           </div>
-
-          {/* Quick Action CTAs */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setActiveTab("NOTES")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted/60 transition cursor-pointer"
-            >
-              <MessageSquare className="size-3.5" />
-              <span>Log Note</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("AI_PLAYBOOK")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-            >
-              <Sparkles className="size-3.5" />
-              <span>View Copilot Guidance</span>
-            </button>
-          </div>
         </div>
 
         {/* ─────────────────────────────────────────────────────────────
             2. Executive Financial Metric Cards
            ───────────────────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-border">
-          <div className="rounded-xl border border-border p-3.5 bg-muted/20">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
-              Active Disbursed
-            </span>
-            <p className="text-xl font-bold text-foreground mt-1">
-              {formatCompactINR(financial_summary.total_disbursed)}
-            </p>
-            <span className="text-[10px] text-muted-foreground mt-0.5 block">
-              {financial_summary.active_loans_count} active contract(s)
-            </span>
-          </div>
-
           <div className="rounded-xl border border-border p-3.5 bg-muted/20">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Sanctioned Book
@@ -399,6 +398,18 @@ export function CustomerProfilePage() {
             </p>
             <span className="text-[10px] text-muted-foreground mt-0.5 block">
               {financial_summary.total_loans_count} total facility(s)
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border p-3.5 bg-muted/20">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
+              Active Disbursed
+            </span>
+            <p className="text-xl font-bold text-foreground mt-1">
+              {formatCompactINR(financial_summary.total_disbursed)}
+            </p>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">
+              {financial_summary.active_loans_count} active contract(s)
             </span>
           </div>
 
@@ -456,7 +467,7 @@ export function CustomerProfilePage() {
          ───────────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-1.5 border-b border-border pb-1 overflow-x-auto">
         {[
-          { key: "AI_PLAYBOOK", label: "AI Playbook & Signals", count: evaluation.signals_count },
+          { key: "AI_PLAYBOOK", label: "Risk Signals", count: evaluation.signals_count },
           { key: "LOANS", label: "Loan Facilities", count: loans.length },
           { key: "DEMANDS", label: "Dues & Demands", count: demandViewMode === "COMBINED" ? combinedDemands.length : demands.length },
           { key: "REPAYMENTS", label: "Repayment Ledger", count: repayments.length },
@@ -489,222 +500,180 @@ export function CustomerProfilePage() {
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
-          TAB 1: AI Playbook & Diagnostics (WHY & WHAT)
+          TAB 1: Risk Signals & Guidance (WHY & WHAT)
          ───────────────────────────────────────────────────────────── */}
       {activeTab === "AI_PLAYBOOK" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left 2 Cols: Signals & Conversation Script */}
+          {/* Left 2 Cols: Risk Reasons, Recommendations & Signals */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Conversation Guidance Card */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between border-b border-border pb-4">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-lg bg-primary/10 text-primary">
-                    <Sparkles className="size-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-foreground">Recommended Conversation Playbook</h3>
-                    <p className="text-xs text-muted-foreground">Action: {evaluation.recommended_action.label}</p>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold flex items-center gap-1">
-                  <Clock className="size-3.5" />
-                  {evaluation.recommended_action.timeframe}
-                </span>
-              </div>
-
-              {/* SUGGESTED OPENER */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Suggested Opener
-                  </span>
-                  <button
-                    onClick={copyOpener}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                  >
-                    {copiedOpener ? (
-                      <>
-                        <Check className="size-3.5 text-success" />
-                        <span className="text-success">Copied to clipboard</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-3.5" />
-                        <span>Copy Opener</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                <div className="rounded-xl border border-border bg-muted/20 p-4 text-xs italic text-foreground leading-relaxed">
-                  {evaluation.conversation_guidance.suggested_opener}
-                </div>
-              </div>
-
-              {/* TALKING POINTS */}
-              <div className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Strategic Talking Points
-                </span>
-                <ul className="space-y-2">
-                  {evaluation.conversation_guidance.talking_points.map((pt, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 text-xs text-foreground leading-relaxed">
-                      <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* OFFER TO LEAD WITH */}
-              <div className="rounded-xl border border-success/30 bg-success/10 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-success font-bold text-xs uppercase tracking-wider">
-                  <Gift className="size-4" />
-                  <span>Offer To Lead With</span>
-                </div>
-                <p className="text-xs font-medium text-foreground leading-relaxed pl-6">
-                  {evaluation.conversation_guidance.offer_to_lead_with}
-                </p>
-              </div>
-
-              {/* AVOID */}
-              <div className="rounded-xl border border-danger/30 bg-danger/10 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-danger font-bold text-xs uppercase tracking-wider">
-                  <Ban className="size-4" />
-                  <span>Strictly Avoid</span>
-                </div>
-                <p className="text-xs font-medium text-foreground leading-relaxed pl-6">
-                  {evaluation.conversation_guidance.avoid}
-                </p>
-              </div>
-            </div>
-
-            {/* Active Negative Signals */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-4">
-                <h3 className="text-base font-bold text-foreground">
-                  Active Risk Signals ({evaluation.signals.length})
-                </h3>
-                <span className="text-xs text-muted-foreground">Deterministic triggers from Frappe NBFC</span>
-              </div>
-
-              <div className="space-y-3">
-                {evaluation.signals.map((sig, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-border p-4 bg-muted/10 space-y-2 hover:bg-muted/20 transition"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            "px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider",
-                            sig.severity === "CRITICAL"
-                              ? "bg-danger/15 text-danger border border-danger/30"
-                              : sig.severity === "HIGH"
-                              ? "bg-warning/15 text-warning-foreground border border-warning/30"
-                              : "bg-muted text-muted-foreground"
-                          )}
-                        >
-                          {sig.severity}
-                        </span>
-                        <span className="text-xs font-bold text-foreground">{sig.summary}</span>
-                      </div>
-                      <span className="text-xs font-mono font-bold text-muted-foreground">
-                        +{sig.score} pts
-                      </span>
+            {/* Risk Reasons & Recommendations Card */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+              {/* SECTION 1: RISK REASONS */}
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between border-b border-border/80 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-warning/15 text-warning-foreground">
+                      <AlertTriangle className="size-4" />
                     </div>
-
-                    {sig.evidence && Object.keys(sig.evidence).length > 0 && (
-                      <div className="rounded-lg bg-card border border-border p-2.5 text-[11px] text-muted-foreground font-mono flex flex-wrap gap-x-4 gap-y-1">
-                        {Object.entries(sig.evidence).map(([k, v]) => (
-                          <span key={k}>
-                            <span className="text-muted-foreground/70">{k}:</span>{" "}
-                            <span className="font-semibold text-foreground">
-                              {Array.isArray(v) ? v.join(", ") : String(v)}
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">
+                      Why This Customer Is At Risk
+                    </h3>
                   </div>
-                ))}
+                  {!aiLoading && (
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-warning/10 text-warning-foreground border border-warning/20">
+                      {riskReasons.length} Identified Factor{riskReasons.length === 1 ? "" : "s"}
+                    </span>
+                  )}
+                </div>
+
+                {aiLoading && (
+                  <div className="space-y-3 py-1">
+                    <div className="flex items-center gap-2 text-xs text-primary font-medium animate-pulse">
+                      <Sparkles className="size-4 text-primary animate-spin" />
+                      <span>Generating AI risk reasons with Gemini...</span>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-12 rounded-xl bg-muted/30 border border-border/60 animate-pulse" />
+                      <div className="h-12 rounded-xl bg-muted/30 border border-border/60 animate-pulse opacity-80" />
+                      <div className="h-12 rounded-xl bg-muted/30 border border-border/60 animate-pulse opacity-60" />
+                    </div>
+                  </div>
+                )}
+
+                {aiError && !aiLoading && (
+                  <div className="rounded-xl border border-danger/25 bg-danger/5 p-3.5 text-xs text-danger flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="size-4 shrink-0" />
+                      <span>{aiError}</span>
+                    </div>
+                    <button
+                      onClick={() => customerId && fetchProfileAIInsights(customerId)}
+                      className="px-2.5 py-1 rounded-lg bg-danger/10 hover:bg-danger/20 text-danger text-xs font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                    >
+                      <RefreshCw className="size-3" />
+                      <span>Retry</span>
+                    </button>
+                  </div>
+                )}
+
+                {!aiLoading && !aiError && (
+                  <div className="space-y-2.5">
+                    {riskReasons.map((reason, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs text-foreground leading-relaxed hover:bg-muted/30 transition shadow-2xs"
+                      >
+                        <span className="size-5 rounded-full bg-danger/15 text-danger text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 border border-danger/25">
+                          {idx + 1}
+                        </span>
+                        <span className="flex-1 font-medium">{reason}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* SECTION 2: RECOMMENDED NEXT-BEST ACTIONS */}
+              <div className="space-y-3.5 pt-4 border-t border-border/60">
+                <div className="flex items-center justify-between border-b border-border/80 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-success/15 text-success">
+                      <CheckCircle2 className="size-4" />
+                    </div>
+                    <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">
+                      Recommended Next-Best Actions
+                    </h3>
+                  </div>
+                  {!aiLoading && (
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-success/10 text-success border border-success/20">
+                      {recommendedActions.length} Action{recommendedActions.length === 1 ? "" : "s"}
+                    </span>
+                  )}
+                </div>
+
+                {aiLoading ? (
+                  <div className="space-y-2 py-1">
+                    <div className="h-12 rounded-xl bg-muted/30 border border-border/60 animate-pulse" />
+                    <div className="h-12 rounded-xl bg-muted/30 border border-border/60 animate-pulse opacity-75" />
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {recommendedActions.map((action, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5 text-xs text-foreground leading-relaxed hover:bg-success/10 transition shadow-2xs"
+                      >
+                        <span className="size-5 rounded-full bg-success/15 text-success text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 border border-success/25">
+                          {idx + 1}
+                        </span>
+                        <span className="flex-1 font-medium">{action}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right Col: Diagnostics Breakdown & Profile Details */}
+          {/* Right Col: Customer Profile Details */}
           <div className="space-y-6">
-            {/* Score Breakdown Box */}
             <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-              <h3 className="text-sm font-bold text-foreground uppercase tracking-wide border-b border-border pb-3">
-                Diagnostic Scoring Engine
-              </h3>
+              <div className="flex items-center gap-2 border-b border-border pb-3">
+                <Building2 className="size-4 text-primary" />
+                <h3 className="text-sm font-bold text-foreground uppercase tracking-wide">
+                  Customer Details
+                </h3>
+              </div>
 
               <div className="space-y-3 text-xs">
-                <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20">
-                  <span className="text-muted-foreground font-medium">Repayment Family</span>
-                  <span className="font-bold text-foreground">
-                    {evaluation.family_scores.repayment} / {evaluation.family_scores.caps.REPAYMENT}
+                <div className="rounded-xl border border-border/70 p-3 bg-muted/20">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Customer Type & Group
                   </span>
+                  <p className="text-sm font-semibold text-foreground mt-0.5">
+                    {customer.customer_type} • {customer.customer_group}
+                  </p>
                 </div>
-                <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20">
-                  <span className="text-muted-foreground font-medium">Loan Health Family</span>
-                  <span className="font-bold text-foreground">
-                    {evaluation.family_scores.loan_health} / {evaluation.family_scores.caps.LOAN_HEALTH}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20">
-                  <span className="text-muted-foreground font-medium">Service Family</span>
-                  <span className="font-bold text-foreground">
-                    {evaluation.family_scores.service} / {evaluation.family_scores.caps.SERVICE}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center p-3 rounded-xl bg-primary/10 border border-primary/20">
-                  <span className="text-primary font-bold">Total Priority Score</span>
-                  <span className="text-base font-bold text-primary">
-                    {evaluation.priority_score} / 100
-                  </span>
-                </div>
-              </div>
-            </div>
 
-            {/* Customer Contact & Meta Details */}
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-foreground uppercase tracking-wide border-b border-border pb-3">
-                Customer Dossier Context
-              </h3>
+                <div className="rounded-xl border border-border/70 p-3 bg-muted/20">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Territory & Address
+                  </span>
+                  <p className="text-sm font-semibold text-foreground mt-0.5 flex items-center gap-1.5">
+                    <MapPin className="size-3.5 text-primary shrink-0" />
+                    <span>{customer.territory}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {customer.primary_address || "No registered physical address"}
+                  </p>
+                </div>
 
-              <div className="space-y-2.5">
-                <div className="flex items-start gap-2 text-muted-foreground">
-                  <Building2 className="size-4 shrink-0 mt-0.5 text-primary" />
-                  <div>
-                    <span className="block text-foreground font-medium">{customer.customer_type}</span>
-                    <span className="text-[11px]">{customer.customer_group}</span>
+                <div className="rounded-xl border border-border/70 p-3 bg-muted/20">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Contact Information
+                  </span>
+                  <div className="space-y-1.5 mt-1.5 text-xs">
+                    <p className="flex items-center gap-2 text-foreground font-medium">
+                      <Mail className="size-3.5 text-primary shrink-0" />
+                      <span>{customer.email_id || "No registered email"}</span>
+                    </p>
+                    <p className="flex items-center gap-2 text-foreground font-medium">
+                      <Phone className="size-3.5 text-primary shrink-0" />
+                      <span>{customer.mobile_no || "No registered phone"}</span>
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2 text-muted-foreground">
-                  <MapPin className="size-4 shrink-0 mt-0.5 text-primary" />
-                  <div>
-                    <span className="block text-foreground font-medium">{customer.territory}</span>
-                    <span className="text-[11px]">{customer.primary_address || "No registered physical address"}</span>
+                {customer.tax_id && (
+                  <div className="rounded-xl border border-border/70 p-3 bg-muted/20">
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                      Tax Identification (PAN/GSTIN)
+                    </span>
+                    <p className="text-sm font-mono font-bold text-foreground mt-0.5">
+                      {customer.tax_id}
+                    </p>
                   </div>
-                </div>
-
-                <div className="flex items-start gap-2 text-muted-foreground">
-                  <Mail className="size-4 shrink-0 mt-0.5 text-primary" />
-                  <div>
-                    <span className="text-foreground font-medium">{customer.email_id || "No registered email"}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2 text-muted-foreground">
-                  <Phone className="size-4 shrink-0 mt-0.5 text-primary" />
-                  <div>
-                    <span className="text-foreground font-medium">{customer.mobile_no || "No registered phone"}</span>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -737,7 +706,7 @@ export function CustomerProfilePage() {
                       </span>
                       <ExternalLink className="size-3 text-muted-foreground opacity-40 group-hover:opacity-100 group-hover:text-primary transition" />
                     </div>
-                    <h4 className="text-base font-bold text-foreground mt-0.5">{loan.loan_product || "General Loan"}</h4>
+                    <h4 className="text-base font-bold text-foreground mt-0.5">{formatLoanProduct(loan.loan_product)}</h4>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span
@@ -760,12 +729,12 @@ export function CustomerProfilePage() {
 
                 <div className="grid grid-cols-3 gap-2 py-2 border-y border-border/60 text-xs">
                   <div>
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Disbursed</span>
-                    <p className="font-bold text-foreground mt-0.5">{formatINR(loan.disbursed_amount)}</p>
-                  </div>
-                  <div>
                     <span className="text-muted-foreground text-[10px] uppercase font-semibold">Sanctioned</span>
                     <p className="font-bold text-foreground mt-0.5">{formatINR(loan.loan_amount)}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Disbursed</span>
+                    <p className="font-bold text-foreground mt-0.5">{formatINR(loan.disbursed_amount)}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[10px] uppercase font-semibold">Interest Rate</span>
