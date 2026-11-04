@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import { loansService } from "@/services/loans"
 import type { Loan } from "@/types/loan"
-import { formatINR, cn } from "@/lib/utils"
+import { formatINR, formatLoanProduct, cn } from "@/lib/utils"
 import { ApiError } from "@/services/api"
 import {
   Search,
@@ -184,12 +184,12 @@ export function LoansPage() {
                 {/* 3-Column Metrics */}
                 <div className="grid grid-cols-3 gap-2 py-2 border-y border-border/60 text-center text-xs">
                   <div className="p-2 rounded-lg bg-muted/20">
-                    <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Disbursed</span>
-                    <span className="font-bold text-foreground mt-0.5 block">{formatINR(loan.disbursed_amount)}</span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-muted/20">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Sanctioned</span>
                     <span className="font-medium text-muted-foreground mt-0.5 block">{formatINR(loan.loan_amount)}</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-muted/20">
+                    <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Disbursed</span>
+                    <span className="font-bold text-foreground mt-0.5 block">{formatINR(loan.disbursed_amount)}</span>
                   </div>
                   <div className="p-2 rounded-lg bg-muted/20">
                     <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Rate</span>
@@ -202,7 +202,7 @@ export function LoansPage() {
                 {/* Bottom Action Footer */}
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[11px] text-muted-foreground px-2 py-0.5 rounded bg-muted">
-                    {loan.loan_product || "General"}
+                    {formatLoanProduct(loan.loan_product)}
                   </span>
                   <div className="flex items-center gap-2">
                     {loan.applicant && (
@@ -234,8 +234,8 @@ export function LoansPage() {
                 <th className="py-3 px-4 whitespace-nowrap">Loan Account #</th>
                 <th className="py-3 px-4 whitespace-nowrap">Borrower / Applicant</th>
                 <th className="py-3 px-4 whitespace-nowrap">Product</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Disbursed Amount</th>
                 <th className="py-3 px-4 text-right whitespace-nowrap">Sanction Amount</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Disbursed Amount</th>
                 <th className="py-3 px-4 text-center whitespace-nowrap">Interest</th>
                 <th className="py-3 px-4 text-center whitespace-nowrap">DPD</th>
                 <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
@@ -301,14 +301,14 @@ export function LoansPage() {
                     </td>
                     <td className="py-3.5 px-4 text-muted-foreground font-medium whitespace-nowrap">
                       <span className="px-2 py-0.5 rounded bg-muted text-[11px] whitespace-nowrap inline-block">
-                        {loan.loan_product || "General"}
+                        {formatLoanProduct(loan.loan_product)}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-semibold text-foreground whitespace-nowrap">
-                      {formatINR(loan.disbursed_amount)}
                     </td>
                     <td className="py-3.5 px-4 text-right text-muted-foreground whitespace-nowrap">
                       {formatINR(loan.loan_amount)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-semibold text-foreground whitespace-nowrap">
+                      {formatINR(loan.disbursed_amount)}
                     </td>
                     <td className="py-3.5 px-4 text-center text-foreground font-medium whitespace-nowrap">
                       {loan.rate_of_interest ? `${loan.rate_of_interest}%` : "--"}

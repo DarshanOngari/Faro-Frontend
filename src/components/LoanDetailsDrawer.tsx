@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { loansService } from "@/services/loans"
 import { ApiError } from "@/services/api"
 import type { FullLoanDetails } from "@/types/loan"
-import { formatINR, cn } from "@/lib/utils"
+import { formatINR, formatLoanProduct, cn } from "@/lib/utils"
 import {
   X,
   ExternalLink,
@@ -318,7 +318,7 @@ export function LoanDetailsDrawer({ loanId, isOpen, onClose }: LoanDetailsDrawer
 
               {loan.loan_product && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">
-                  Product: {loan.loan_product}
+                  Product: {formatLoanProduct(loan.loan_product)}
                 </span>
               )}
             </div>
@@ -399,18 +399,6 @@ export function LoanDetailsDrawer({ loanId, isOpen, onClose }: LoanDetailsDrawer
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="p-3.5 rounded-xl border border-border bg-card shadow-xs">
                         <span className="text-[11px] font-semibold text-muted-foreground uppercase block">
-                          Disbursed Amount
-                        </span>
-                        <p className="text-base sm:text-lg font-bold text-foreground mt-1">
-                          {formatINR(loan.disbursed_amount)}
-                        </p>
-                        <span className="text-[10px] text-muted-foreground mt-0.5 block">
-                          {isDisbursed ? "Fully Disbursed" : "Pending Disbursement"}
-                        </span>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl border border-border bg-card shadow-xs">
-                        <span className="text-[11px] font-semibold text-muted-foreground uppercase block">
                           Sanctioned Limit
                         </span>
                         <p className="text-base sm:text-lg font-bold text-foreground mt-1">
@@ -418,6 +406,18 @@ export function LoanDetailsDrawer({ loanId, isOpen, onClose }: LoanDetailsDrawer
                         </p>
                         <span className="text-[10px] text-muted-foreground mt-0.5 block">
                           Sanctioned by Credit
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl border border-border bg-card shadow-xs">
+                        <span className="text-[11px] font-semibold text-muted-foreground uppercase block">
+                          Disbursed Amount
+                        </span>
+                        <p className="text-base sm:text-lg font-bold text-foreground mt-1">
+                          {formatINR(loan.disbursed_amount)}
+                        </p>
+                        <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                          {isDisbursed ? "Fully Disbursed" : "Pending Disbursement"}
                         </span>
                       </div>
 
