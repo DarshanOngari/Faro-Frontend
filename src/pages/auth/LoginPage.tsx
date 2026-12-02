@@ -102,9 +102,11 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full cursor-pointer rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground shadow transition hover:opacity-90 disabled:opacity-50"
+          className="copilot-btn w-full disabled:opacity-50"
         >
-          {loading ? "Signing in..." : "Sign In to Copilot"}
+          <span className="copilot-btn__text">
+            {loading ? "Signing in..." : "Sign In to Copilot"}
+          </span>
         </button>
       </form>
 

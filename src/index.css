@@ -116,3 +116,68 @@
   scrollbar-width: none; /* Firefox */
 }
 
+/* ── Sign In to Copilot – diagonal fill pill button ── */
+.copilot-btn {
+  --copilot-bg: var(--primary);
+  --copilot-text: var(--primary-foreground);
+  --copilot-fill: var(--accent);
+  --copilot-text-hover: var(--foreground);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;               /* clips the diagonal fill to the pill shape */
+  cursor: pointer;
+  border-radius: 9999px;          /* pill */
+  padding: 0.625rem 1.25rem;      /* py-2.5 equivalent */
+  font-size: 0.875rem;
+  font-weight: 600;
+  background-color: var(--copilot-bg);
+  color: var(--copilot-text);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+  border: 1px solid transparent;
+  transition: color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
+  isolation: isolate;
+}
+
+/* the diagonal fill layer – originates at bottom-left (0% 100%) and wipes toward top-right */
+.copilot-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;                       /* covers button area */
+  background-color: var(--copilot-fill);
+  /* start collapsed at the bottom-left end */
+  clip-path: circle(0% at 0% 100%);
+  transition: clip-path 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: inherit;         /* clips within pill boundary */
+  z-index: 0;
+}
+
+/* hover: wave expands continuously to completely cover through the top-right end */
+.copilot-btn:hover::before {
+  clip-path: circle(160% at 0% 100%);
+}
+
+/* hover: text color transitions in sync with the fill */
+.copilot-btn:hover {
+  color: var(--copilot-text-hover);
+  border-color: var(--border);
+  box-shadow: 0 2px 6px 0 rgb(0 0 0 / 0.08);
+}
+
+/* keep text above the fill layer */
+.copilot-btn__text {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* disabled state – no hover animation */
+.copilot-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.copilot-btn:disabled::before {
+  display: none;
+}
