@@ -4,6 +4,7 @@ import { loansService } from "@/services/loans"
 import { ApiError } from "@/services/api"
 import type { FullLoanDetails } from "@/types/loan"
 import { formatINR, formatLoanProduct, cn } from "@/lib/utils"
+import { consolidateMonthlyDemands, calculateDemandTotals } from "@/lib/demands"
 import {
   X,
   ExternalLink,
@@ -40,107 +41,14 @@ export function LoanDetailsDrawer({ loanId, isOpen, onClose }: LoanDetailsDrawer
   const [copied, setCopied] = useState(false)
 
   // Consolidated Per-Month Demands for Drawer
-  const combinedDemands = useMemo(() => {
-    if (!loan?.demands || loan.demands.length === 0) return []
-
-    const formatMonth = (dateStr: string) => {
-      if (!dateStr) return "Unknown Period"
-      try {
-        const [year, month] = dateStr.slice(0, 7).split("-")
-        const d = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1)
-        return d.toLocaleDateString("en-IN", { month: "short", year: "numeric" })
-      } catch {
-        return dateStr.slice(0, 7)
-      }
-    }
-
-    type CombinedGroup = {
-      key: string
-      monthLabel: string
-      dueDate: string
-      loan: string
-      demandType: string
-      principalAmount: number
-      interestAmount: number
-      otherAmount: number
-      demandAmount: number
-      paidAmount: number
-      outstandingAmount: number
-      status: "Paid" | "Partially Paid" | "Unpaid"
-      demandIds: string[]
-    }
-
-    const groups: Record<string, CombinedGroup> = {}
-
-    loan.demands.forEach((d) => {
-      const rawDate = d.demand_date ? d.demand_date.split(" ")[0] : ""
-      const yearMonth = rawDate ? rawDate.slice(0, 7) : "Unknown"
-      const groupKey = `${d.loan || loan.name || "General"}__${yearMonth}`
-
-      if (!groups[groupKey]) {
-        groups[groupKey] = {
-          key: groupKey,
-          monthLabel: formatMonth(rawDate),
-          dueDate: rawDate,
-          loan: d.loan || loan.name || "--",
-          demandType: "Monthly EMI",
-          principalAmount: 0,
-          interestAmount: 0,
-          otherAmount: 0,
-          demandAmount: 0,
-          paidAmount: 0,
-          outstandingAmount: 0,
-          status: "Unpaid",
-          demandIds: [],
-        }
-      }
-
-      const g = groups[groupKey]
-      const sub = (d.demand_subtype || "").toLowerCase()
-      const amt = Number(d.demand_amount) || 0
-      const paid = Number(d.paid_amount) || 0
-      const out = Number(d.outstanding_amount) || 0
-
-      if (sub === "principal") {
-        g.principalAmount += amt
-      } else if (sub === "interest") {
-        g.interestAmount += amt
-      } else {
-        g.otherAmount += amt
-      }
-
-      g.demandAmount += amt
-      g.paidAmount += paid
-      g.outstandingAmount += out
-      if (d.name) {
-        g.demandIds.push(d.name)
-      }
-    })
-
-    return Object.values(groups)
-      .map((g) => {
-        let status: "Paid" | "Partially Paid" | "Unpaid" = "Unpaid"
-        if (g.outstandingAmount <= 0.01) {
-          status = "Paid"
-        } else if (g.paidAmount > 0) {
-          status = "Partially Paid"
-        }
-        return { ...g, status }
-      })
-      .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
-  }, [loan?.demands])
+  const combinedDemands = useMemo(
+    () => consolidateMonthlyDemands(loan?.demands, loan?.name),
+    [loan?.demands, loan?.name]
+  )
 
   // Demands Totals for Drawer
-  const totalDemanded = useMemo(
-    () => (loan?.demands || []).reduce((acc, d) => acc + (Number(d.demand_amount) || 0), 0),
-    [loan?.demands]
-  )
-  const totalDemandPaid = useMemo(
-    () => (loan?.demands || []).reduce((acc, d) => acc + (Number(d.paid_amount) || 0), 0),
-    [loan?.demands]
-  )
-  const totalDemandOutstanding = useMemo(
-    () => (loan?.demands || []).reduce((acc, d) => acc + (Number(d.outstanding_amount) || 0), 0),
+  const { totalDemanded, totalDemandPaid, totalDemandOutstanding } = useMemo(
+    () => calculateDemandTotals(loan?.demands),
     [loan?.demands]
   )
 

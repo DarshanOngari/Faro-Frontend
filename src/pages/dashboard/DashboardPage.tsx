@@ -128,7 +128,11 @@ export function DashboardPage() {
           </div>
           <div className="mt-3">
             <p className="text-2xl font-bold tracking-tight text-foreground">
-              {loading ? "--" : kpis?.total_customers ?? summary?.total_borrowers_count ?? 94}
+              {loading
+                ? "--"
+                : kpis || summary
+                ? (kpis?.total_customers ?? summary?.total_borrowers_count ?? 0)
+                : "--"}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               Active enterprise & retail clients
@@ -146,10 +150,10 @@ export function DashboardPage() {
           </div>
           <div className="mt-3">
             <p className="text-2xl font-bold tracking-tight text-danger">
-              {loading ? "--" : kpis?.action_needed_count || 15}
+              {loading ? "--" : kpis ? (kpis.action_needed_count ?? 0) : "--"}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              {kpis?.critical_risk_count || 2} critical + {kpis?.high_risk_count || 6} high risk accounts
+              {kpis ? (kpis.critical_risk_count ?? 0) : "--"} critical + {kpis ? (kpis.high_risk_count ?? 0) : "--"} high risk accounts
             </p>
           </div>
         </div>
@@ -164,7 +168,7 @@ export function DashboardPage() {
           </div>
           <div className="mt-3">
             <p className="text-2xl font-bold tracking-tight text-foreground">
-              {loading ? "--" : formatCompactINR(kpis?.at_risk_exposure || 8380000)}
+              {loading ? "--" : kpis ? formatCompactINR(kpis.at_risk_exposure ?? 0) : "--"}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               Accounts with overdue DPD or NPA
@@ -182,16 +186,10 @@ export function DashboardPage() {
           </div>
           <div className="mt-3">
             <p className="text-2xl font-bold tracking-tight text-foreground">
-              {loading
-                ? "--"
-                : formatCompactINR(
-                    summary?.total_aum && summary.total_aum > 0
-                      ? summary.total_aum
-                      : 84620000
-                  )}
+              {loading ? "--" : summary ? formatCompactINR(summary.total_aum ?? 0) : "--"}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              {summary?.active_loans_count || 79} active disbursed contracts
+              {summary ? (summary.active_loans_count ?? 0) : "--"} active disbursed contracts
             </p>
           </div>
         </div>
